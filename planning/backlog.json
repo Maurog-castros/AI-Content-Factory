@@ -1,0 +1,139 @@
+{
+  "board": "AI Content Factory",
+  "columns": [
+    "Backlog",
+    "Listo",
+    "En curso",
+    "Revisión",
+    "Bloqueado",
+    "Hecho"
+  ],
+  "tasks": [
+    {
+      "id": "ACF-001",
+      "phase": "Base",
+      "title": "Inicializar repositorio y documentación",
+      "acceptance": "Estructura, README, exclusión de secretos y arquitectura inicial disponibles en GitHub.",
+      "status": "Hecho"
+    },
+    {
+      "id": "ACF-002",
+      "phase": "Base",
+      "title": "CLI dry run y pruebas",
+      "acceptance": "Markdown genera storyboard JSON; pruebas unitarias y demo pasan localmente.",
+      "status": "Hecho"
+    },
+    {
+      "id": "ACF-003",
+      "phase": "Base",
+      "title": "Verificar CI remoto",
+      "acceptance": "Confirmar ejecución GitHub Actions en main y guardar enlace de ejecución.",
+      "status": "Listo"
+    },
+    {
+      "id": "ACF-004",
+      "phase": "Descubrimiento",
+      "title": "Definir caso de uso piloto",
+      "acceptance": "Seleccionar tema, audiencia, formato, canal y duración del primer clip.",
+      "status": "Listo"
+    },
+    {
+      "id": "ACF-005",
+      "phase": "Descubrimiento",
+      "title": "Confirmar acceso y costos Higgsfield",
+      "acceptance": "Verificar MCP/CLI, permisos, cuotas, términos y techo de gasto con propietario.",
+      "status": "Listo"
+    },
+    {
+      "id": "ACF-006",
+      "phase": "Diseño",
+      "title": "Definir contratos de etapas",
+      "acceptance": "Esquemas de brief, guion, escena, proveedor y estados con validación.",
+      "status": "Backlog"
+    },
+    {
+      "id": "ACF-007",
+      "phase": "MVP",
+      "title": "Ingesta de Markdown y README",
+      "acceptance": "Extraer contenido y fuentes, controlar tamaño y datos sensibles.",
+      "status": "Backlog"
+    },
+    {
+      "id": "ACF-008",
+      "phase": "MVP",
+      "title": "Agente de guion técnico",
+      "acceptance": "Guion estructurado con hechos verificables y revisión humana.",
+      "status": "Backlog"
+    },
+    {
+      "id": "ACF-009",
+      "phase": "MVP",
+      "title": "Agente director / storyboard",
+      "acceptance": "Prompts por escena, continuidad y duración total consistente.",
+      "status": "Backlog"
+    },
+    {
+      "id": "ACF-010",
+      "phase": "MVP",
+      "title": "Adaptador Higgsfield",
+      "acceptance": "Implementar interfaz, mock y smoke test con presupuesto aprobado.",
+      "status": "Backlog"
+    },
+    {
+      "id": "ACF-011",
+      "phase": "MVP",
+      "title": "Síntesis de voz",
+      "acceptance": "Seleccionar proveedor, validar idioma, consentimiento y audio generado.",
+      "status": "Backlog"
+    },
+    {
+      "id": "ACF-012",
+      "phase": "MVP",
+      "title": "Edición con FFmpeg",
+      "acceptance": "Montar clips y audio, subtítulos, exportación MP4 sin errores.",
+      "status": "Backlog"
+    },
+    {
+      "id": "ACF-013",
+      "phase": "MVP",
+      "title": "Orquestación y reanudación",
+      "acceptance": "Control de estados, idempotencia, fallos y reanudación reproducible.",
+      "status": "Backlog"
+    },
+    {
+      "id": "ACF-014",
+      "phase": "Calidad",
+      "title": "Costos y observabilidad",
+      "acceptance": "Registrar métricas sin secretos, presupuesto y límites por job.",
+      "status": "Backlog"
+    },
+    {
+      "id": "ACF-015",
+      "phase": "Calidad",
+      "title": "Validación audiovisual y factual",
+      "acceptance": "Checklist de revisión técnica, derechos y calidad del video.",
+      "status": "Backlog"
+    },
+    {
+      "id": "ACF-016",
+      "phase": "Entrega",
+      "title": "Demo end-to-end",
+      "acceptance": "Clip piloto reproducible de 30–60 segundos con evidencia y aprobación.",
+      "status": "Backlog"
+    },
+    {
+      "id": "ACF-017",
+      "phase": "Evolución",
+      "title": "Evaluar FastAPI y persistencia",
+      "acceptance": "Decidir API, cola, base de datos y despliegue según resultados del MVP.",
+      "status": "Backlog"
+    },
+    {
+      "id": "ACF-018",
+      "phase": "Evolución",
+      "title": "Evaluar publicación multicanal",
+      "acceptance": "Definir flujo, autorización, adaptación de formatos y métricas.",
+      "status": "Backlog"
+    }
+  ]
+}
