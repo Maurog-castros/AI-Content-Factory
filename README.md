@@ -32,3 +32,7 @@ python -m unittest discover -s tests -v
 El Kanban personal será la fuente de verdad para estados, bloqueos, responsables y entregas. El backlog versionado es una semilla inicial, no replica el estado actual del tablero. Ver [protocolo de trabajo](docs/project-management.md).
 
 No se invoca Higgsfield, no se gasta crédito ni se publica contenido automáticamente hasta validar accesos y aprobar esas decisiones. Los secretos se obtienen del entorno, nunca del repositorio.
+
+## Studio web (MVP)
+
+Abre `web/index.html` en tu navegador: importación Markdown, configuración de video, storyboard editable, guardado local y exportación JSON. No requiere servicios externos. Ver [guía de despliegue](docs/web-deployment.md).
