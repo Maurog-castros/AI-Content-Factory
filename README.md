@@ -35,4 +35,4 @@ No se invoca Higgsfield, no se gasta crédito ni se publica contenido automátic
 
 ## Studio web (MVP)
 
-Abre `web/index.html` en tu navegador: importación Markdown, configuración de video, storyboard editable, guardado local y exportación JSON. No requiere servicios externos. Ver [guía de despliegue](docs/web-deployment.md).
+Abre `public/index.html` en tu navegador: importación Markdown, configuración de video, storyboard editable, guardado local y exportación JSON. No requiere servicios externos. Ver [guía de despliegue](docs/web-deployment.md).

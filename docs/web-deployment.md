@@ -1,18 +1,18 @@
 # Despliegue del Studio web (MVP)
 
-Objetivo: `contentfactory.innovacionradical.cl`, en una raíz independiente de los sitios existentes.
+Objetivo: `ai-content-factory.innovacionradical.cl`, en una raíz independiente de los sitios existentes.
 
 ## Versión 0.1
 
-`web/index.html` es una aplicación HTML/CSS/JS autocontenida (sin servidor, CDN ni dependencias). Permite importar Markdown, preparar un storyboard determinista, editar escenas, guardar borradores localmente y exportar JSON. No consume créditos ni procesa videos.
+`public/index.html` es una aplicación HTML/CSS/JS autocontenida (sin servidor, CDN ni dependencias). Permite importar Markdown, preparar un storyboard determinista, editar escenas, guardar borradores localmente y exportar JSON. No consume créditos ni procesa videos.
 
-## Despliegue cPanel
+## Despliegue automático
 
-1. Verificar espacio, dominios y permisos de la cuenta.
-2. Crear el subdominio aislado y confirmar la raíz documental (no compartir con el dominio principal).
-3. Publicar únicamente `web/index.html` como `index.html` en esa raíz. No subir archivos .env, .git, código Python, credenciales ni otros proyectos.
-4. Habilitar/verificar HTTPS y probar carga, persistencia, exportación y diseño móvil.
-5. Para actualizar: conservar la versión anterior, sustituir el archivo, probar y registrar SHA/URL en Kanban. Ante fallo restaurar.
+Cada push a `main` ejecuta [Publicar sitio](../.github/workflows/mcp-deploy.yml), que sube el contenido de `public/` por FTPS a la raíz del subdominio. También se puede iniciar a mano desde Actions.
+
+1. Mantener en `public/` únicamente contenido público. No agregar archivos .env, código Python ni credenciales.
+2. Tras publicar, probar carga, persistencia, exportación y diseño móvil, y registrar SHA y URL en Kanban.
+3. Para volver atrás, revertir el commit en `main`. El workflow no elimina archivos remotos: si se borra uno de `public/`, retirarlo también del servidor.
 
 ## Etapas posteriores
 
