@@ -1,0 +1,52 @@
+name: Publicar sitio
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: mcp-site
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Publicar public/ por FTPS
+        env:
+          FTP_PASSWORD: ${{ secrets.MCP_FTPS_MCPBF4593A0FB6D }}
+        run: |
+          python3 - <<'PY'
+          import ftplib, os, ssl
+          from pathlib import Path
+          site = Path("public")
+          if site.is_symlink() or not site.is_dir():
+              raise RuntimeError("Falta public/")
+          with ftplib.FTP_TLS(context=ssl.create_default_context(), timeout=40) as ftp:
+              ftp.connect("powercp1.zglobalhost.com")
+              ftp.login("mcpbf4593a0fb6d@innovacionradical.cl", os.environ["FTP_PASSWORD"])
+              ftp.prot_p()
+              def publish(folder):
+                  for path in sorted(folder.iterdir()):
+                      if path.is_symlink() or path.name.startswith("."):
+                          continue
+                      if any(ord(c)<32 for c in path.name):
+                          raise ValueError("Nombre inválido")
+                      if path.is_dir():
+                          try:
+                              ftp.cwd(path.name)
+                          except ftplib.error_perm:
+                              ftp.mkd(path.name)
+                              ftp.cwd(path.name)
+                          publish(path)
+                          ftp.cwd("..")
+                      elif path.is_file():
+                          with path.open("rb") as f:
+                              ftp.storbinary("STOR " + path.name, f)
+              publish(site)
+          PY
