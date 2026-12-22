@@ -10,16 +10,17 @@ La versión inicial es un **dry run local**: crea un brief y escenas de demostra
 
 ## Inicio rápido
 
-Requiere Python 3.11 o posterior, sin dependencias externas en esta fase.
+Requiere Python 3.11 o posterior, sin dependencias externas en esta fase. Las pruebas del Studio usan Node.js y se omiten si no está instalado.
 
 ```powershell
 python -m content_factory examples/kubernetes.md --output artifacts/demo.json
+python -m content_factory.validate artifacts/demo.json
 python -m unittest discover -s tests -v
 ```
 
 ## Estructura
 
-- `content_factory/`: flujo inicial y contrato de salida.
+- `content_factory/`: flujo inicial, [contrato de proyecto](docs/contracts.md) y validador.
 - `examples/`: documentación de entrada.
 - `tests/`: pruebas unitarias.
 - `docs/architecture.md`: diseño técnico y decisiones propuestas.
