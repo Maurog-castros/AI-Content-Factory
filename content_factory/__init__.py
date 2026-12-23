@@ -1,9 +1,29 @@
 """AI Content Factory — MVP local y determinista."""
+import re
 from uuid import NAMESPACE_URL, uuid5
 
-from .contracts import SCHEMA_VERSION, ensure_valid
+from .contracts import SCHEMA, SCHEMA_VERSION, ensure_valid
+from .ingest import parse
 
-MAX_TOPIC = 200
+DURATIONS = SCHEMA["$defs"]["brief"]["properties"]["duration_seconds"]["enum"]
+FORMATS = SCHEMA["$defs"]["brief"]["properties"]["format"]["enum"]
+MAX_SCENES = 6
+WORDS_PER_SECOND = 2.3  # Ritmo de locución estimado en español.
+
+
+def draft_narration(heading: str, text: str, seconds: int) -> str:
+    """Frases completas del texto original que caben en la duración de la escena."""
+    if not text:
+        return heading if re.search(r"[.!?…]$", heading) else heading + "."
+    budget = int(seconds * WORDS_PER_SECOND)
+    chosen, used = [], 0
+    for sentence in re.split(r"(?<=[.!?])\s+", text):
+        words = len(sentence.split(" "))
+        if used + words > budget:
+            break
+        chosen.append(sentence)
+        used += words
+    return (" ".join(chosen) or " ".join(text.split(" ")[:budget]) + "…")[:2000]
 
 
 def build_plan(
@@ -13,15 +33,22 @@ def build_plan(
     duration_seconds: int = 60,
     video_format: str = "9:16",
 ) -> dict:
-    lines = [line.strip() for line in markdown.splitlines() if line.strip()]
-    if not lines:
-        raise ValueError("La documentación no puede estar vacía")
-    title = lines[0].lstrip("# ").strip()[:120] or "Tema técnico"
-    sections = [line.lstrip("# ").strip()[:MAX_TOPIC] for line in lines[1:] if line.startswith("## ")]
-    topics = [section for section in sections if section][:6] or [title]
-    base, extra = divmod(duration_seconds, len(topics))
+    document = parse(markdown)
+    sections = document["sections"][:MAX_SCENES]
+    base, extra = divmod(duration_seconds, len(sections))
+    scenes = []
+    for index, section in enumerate(sections, 1):
+        seconds = base + (extra if index == len(sections) else 0)
+        scenes.append({
+            "id": f"scene-{index}",
+            "narration": draft_narration(section["heading"], section["text"], seconds),
+            "visual_prompt": f"Educational cinematic technical visualization of {section['heading']}, "
+                             f"clear visual analogy, no text overlays, {video_format}",
+            "duration_seconds": seconds,
+            "source_lines": {"start": section["start"], "end": section["end"]},
+        })
     # El mismo brief produce siempre el mismo id.
-    seed = "\n".join([markdown, audience, str(duration_seconds), video_format])
+    seed = "\n".join([document["source"], audience, str(duration_seconds), video_format])
     return ensure_valid({
         "schema_version": SCHEMA_VERSION,
         "id": str(uuid5(NAMESPACE_URL, seed)),
@@ -29,24 +56,14 @@ def build_plan(
         "state": "draft",
         "requires_human_review": True,
         "brief": {
-            "title": title,
+            "title": document["title"],
             "audience": audience,
             "language": "es",
             "duration_seconds": duration_seconds,
             "format": video_format,
-            "source": markdown,
+            "source": document["source"],
+            "references": document["references"],
         },
-        "script": {
-            "version": 1,
-            "scenes": [
-                {
-                    "id": f"scene-{index}",
-                    "narration": f"Explicar: {topic}",
-                    "visual_prompt": f"Educational technical visualization of {topic}",
-                    "duration_seconds": base + (extra if index == len(topics) else 0),
-                }
-                for index, topic in enumerate(topics, 1)
-            ],
-        },
+        "script": {"version": 1, "scenes": scenes},
         "jobs": [],
     })

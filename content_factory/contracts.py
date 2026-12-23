@@ -114,6 +114,11 @@ def _check_rules(project: dict) -> list[str]:
     expected = project["brief"]["duration_seconds"]
     if total != expected:
         errors.append(f"$.script.scenes: suman {total} s y el brief pide {expected} s")
+    last_line = project["brief"]["source"].count("\n") + 1
+    for index, scene in enumerate(scenes):
+        lines = scene["source_lines"]
+        if lines and not lines["start"] <= lines["end"] <= last_line:
+            errors.append(f"$.script.scenes[{index}].source_lines: fuera del material de origen")
     errors += [f"$.script.scenes: id repetido {item}" for item in _duplicates(scenes)]
     errors += [f"$.jobs: id repetido {item}" for item in _duplicates(jobs)]
     if project["state"] != "draft":

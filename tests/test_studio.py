@@ -6,18 +6,26 @@ import subprocess
 import unittest
 from pathlib import Path
 
+from content_factory import build_plan
 from content_factory.contracts import validate
+from content_factory.ingest import parse
+from tests.test_ingest import SOURCES
 
 HTML = Path(__file__).resolve().parents[1] / "public" / "index.html"
 CASES = r"""
-const base = {title: 'Demo', source: '# T\n## A\n## B\n## C', audience: 'Equipo', duration: '45', format: '16:9'};
+const base = {title: 'Demo', source: '# T\n## A\n## B\n## C', audience: 'Equipo', duration: '30', format: '16:9'};
 const v1 = {schema_version: 1, id: 'abc-1', mode: 'dry-run', title: 'Viejo', audience: '', duration: 60, format: '1:1',
   source: '# V', requires_human_review: true,
   scenes: [{narration: 'editada', visual_prompt: 'x'.repeat(3000), duration_seconds: 60}]};
+const v2 = {...buildPlan(base), id: 'abc-2', schema_version: 2};
+v2.brief.duration_seconds = 45;
+v2.script.scenes.forEach(s => { s.duration_seconds = 15; });
 console.log(JSON.stringify({
   headings: buildPlan(base),
-  lines: buildPlan({...base, source: 'y'.repeat(30000), audience: '  '}),
-  migrated: migrateV1([v1, null, {id: 'roto'}]),
+  lines: buildPlan({...base, source: Array(9).fill('Un párrafo.').join('\n\n'), audience: '  '}),
+  migrated: migrate([v1, null, {id: 'roto'}, v2]),
+  parsed: SOURCES.map(s => { try { return parseSource(s); } catch (e) { return {error: e.message}; } }),
+  plans: SOURCES.map(s => { try { return buildPlan({...base, source: s}).script; } catch { return null; } }),
 }));
 """
 
@@ -29,7 +37,7 @@ class StudioContractTests(unittest.TestCase):
         html = HTML.read_text(encoding="utf-8")
         code = re.search(r"/\* contract:start.*?contract:end \*/", html, re.S).group()
         run = subprocess.run(
-            ["node", "-"], input=code + CASES, capture_output=True, encoding="utf-8", timeout=30
+            ["node", "-"], input=f"{code}\nconst SOURCES = {json.dumps(SOURCES)};\n{CASES}", capture_output=True, encoding="utf-8", timeout=30
         )
         if run.returncode:
             raise AssertionError(run.stderr)
@@ -41,12 +49,27 @@ class StudioContractTests(unittest.TestCase):
                 self.assertEqual(validate(self.out[name]), [])
         self.assertEqual(len(self.out["headings"]["script"]["scenes"]), 3)
 
-    def test_v1_drafts_are_migrated(self):
-        self.assertEqual(len(self.out["migrated"]), 1)
+    def test_previous_drafts_are_migrated(self):
+        self.assertEqual(len(self.out["migrated"]), 2)
         project = self.out["migrated"][0]
         self.assertEqual(validate(project), [])
         self.assertEqual(project["id"], "abc-1")
         self.assertEqual(project["script"]["scenes"][0]["narration"], "editada")
+        project = self.out["migrated"][1]
+        self.assertEqual(validate(project), [])
+        self.assertEqual(project["brief"]["duration_seconds"], 60)
+
+    def test_same_ingestion_as_cli(self):
+        for source, parsed, script in zip(SOURCES, self.out["parsed"], self.out["plans"], strict=True):
+            with self.subTest(source[:40]):
+                try:
+                    expected = parse(source)
+                except ValueError as error:
+                    self.assertEqual(parsed, {"error": str(error)})
+                    continue
+                self.assertEqual(parsed, expected)
+                plan = build_plan(source, duration_seconds=30, video_format="16:9")
+                self.assertEqual(script, plan["script"])
 
 
 if __name__ == "__main__":

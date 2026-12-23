@@ -18,7 +18,7 @@
 <section id="studio" class="view">
 <div class="grid">
 <div class="panel"><h2>01 · Brief del video</h2><p class="muted">Define el tema, público y material de referencia.</p>
-<form id="brief"><label class="field"><span>Título</span><input id="title" required maxlength="120" placeholder="Ej. Kubernetes explicado como una ciudad"></label><div class="cols"><label class="field"><span>Duración objetivo</span><select id="duration"><option value="30">30 segundos</option><option value="45">45 segundos</option><option value="60" selected>60 segundos</option></select></label><label class="field"><span>Formato</span><select id="format"><option value="9:16">Vertical · 9:16</option><option value="16:9">Horizontal · 16:9</option><option value="1:1">Cuadrado · 1:1</option></select></label></div><label class="field"><span>Audiencia</span><input id="audience" maxlength="120" value="Profesionales de tecnología"></label><label class="field"><span>Documentación o idea</span><textarea id="source" required maxlength="30000" placeholder="Pega un README, notas o documentación Markdown…"></textarea><small>Utiliza encabezados ## para separar las escenas. No incluyas datos confidenciales.</small></label><div class="row"><label class="secondary" for="file" style="cursor:pointer">Importar Markdown</label><input type="file" accept=".md,.txt,text/plain,text/markdown" id="file" hidden><button type="button" class="secondary" id="example">Cargar ejemplo</button><button class="primary clear" type="submit">Crear storyboard →</button></div><p class="error" id="error" role="alert"></p></form></div>
+<form id="brief"><label class="field"><span>Título</span><input id="title" required maxlength="120" placeholder="Ej. Kubernetes explicado como una ciudad"></label><div class="cols"><label class="field"><span>Duración objetivo</span><select id="duration"><option value="30">30 segundos</option><option value="60" selected>60 segundos</option></select></label><label class="field"><span>Formato</span><select id="format"><option value="9:16">Vertical · 9:16</option><option value="16:9">Horizontal · 16:9</option><option value="1:1">Cuadrado · 1:1</option></select></label></div><label class="field"><span>Audiencia</span><input id="audience" maxlength="120" value="Profesionales de tecnología"></label><label class="field"><span>Documentación o idea</span><textarea id="source" required placeholder="Pega un README, notas o documentación Markdown…"></textarea><small>Hasta 30.000 caracteres. Cada encabezado ## es una escena, con un máximo de 6. Se rechazan claves, correos y RUT.</small></label><div class="row"><label class="secondary" for="file" style="cursor:pointer">Importar Markdown</label><input type="file" accept=".md,.txt,text/plain,text/markdown" id="file" hidden><button type="button" class="secondary" id="example">Cargar ejemplo</button><button class="primary clear" type="submit">Crear storyboard →</button></div><p class="error" id="error" role="alert"></p></form></div>
 <div class="panel"><h2>Flujo de producción</h2><p class="muted">Estado real de las etapas del proyecto actual.</p><div id="stages"></div><div class="note" style="margin-top:18px;margin-bottom:0">Los prompts y guiones de ejemplo se preparan localmente. Las llamadas a Higgsfield, voz y renderizado aún no están conectadas.</div></div>
 </div>
 <div class="panel" id="storyPanel" hidden><div class="row" style="justify-content:space-between"><div><h2>02 · Storyboard editable</h2><p class="muted" id="storyMeta"></p></div><div class="row"><button class="secondary" id="export">Exportar JSON</button><button class="primary" id="save">Guardar proyecto</button></div></div><div id="scenes"></div><div id="status" class="status" role="status"></div></div>
@@ -29,45 +29,140 @@
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
-const key='acf.projects.v2',legacyKey='acf.projects.v1';
+const key='acf.projects.v3',legacyKeys=['acf.projects.v2','acf.projects.v1'];
 /* contract:start · Debe cumplir content_factory/schemas/project.schema.json; lo comprueba tests/test_studio.py */
 const DEFAULT_AUDIENCE='Profesionales de tecnología';
 function newId(){return crypto.randomUUID?crypto.randomUUID():String(Date.now())+'-'+Math.random().toString(16).slice(2);}
-function makeProject({id,title,audience,duration,format,source,scenes}){
-  return {schema_version:2,id,mode:'dry-run',state:'draft',requires_human_review:true,
-    brief:{title:title.slice(0,120),audience:audience.trim().slice(0,120)||DEFAULT_AUDIENCE,language:'es',duration_seconds:duration,format,source},
-    script:{version:1,scenes:scenes.map((s,i)=>({id:'scene-'+(i+1),narration:s.narration.slice(0,2000),visual_prompt:s.visual_prompt.slice(0,2000),duration_seconds:s.duration_seconds}))},
+const MAX_SOURCE=30000,MAX_REFERENCES=50,MAX_HEADING=200,MAX_SCENES=6,WORDS_PER_SECOND=2.3;
+/* Ingesta: misma lógica que content_factory/ingest.py. Si cambia una, cambia la otra. */
+const SECRETS=[
+  ['clave privada',/-----BEGIN [A-Z ]*PRIVATE KEY-----/],
+  ['clave de AWS',/(?<![A-Za-z0-9])(?:AKIA|ASIA)[0-9A-Z]{16}(?![A-Za-z0-9])/],
+  ['token de GitHub',/gh[pousr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{50}/],
+  ['clave de API',/(?<![A-Za-z0-9])sk-[A-Za-z0-9_-]{20}|AIza[0-9A-Za-z_-]{35}/],
+  ['token de Slack',/xox[abprs]-[A-Za-z0-9-]{10}/],
+  ['token JWT',/eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/]];
+const SECRET_VALUES=[
+  ['credencial en una URL',/[a-z]+:\/\/[^\s/:@]+:([^\s/@]+)@/g],
+  ['contraseña o clave',/(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|contraseña)["']?\s*[:=]\s*["']?([^\s"',;]{8,})/gi]];
+const PLACEHOLDER=/^[<$\{\[(%]|^(?:your|tu|mi|my)[_-]|xxx|\*\*\*|\.\.\.|example|ejemplo|change|cambia|placeholder|^password$|^(?:process|os|env|secrets|config|settings)\./i;
+const EMAIL=/[A-Za-z0-9._%+-]+@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,})/g;
+const EMAIL_IGNORED=/^(?:git|noreply|no-reply)@|@(?:.+\.)?example\.(?:com|org|net)$/i;
+const RUT=/(?<![0-9A-Za-z.-])([0-9]{1,2}\.?[0-9]{3}\.?[0-9]{3})-([0-9kK])(?![0-9A-Za-z-])/g;
+const IMAGE=/!\[[^\]]*\]\([^)]*\)/g,URLS=/https?:\/\/[^\s<>()\[\]"'`|]+/g;
+const HEADING=/^(#{1,6})\s+(.*?)(?:\s+#+)?$/,FENCE=/^(`{3,}|~{3,})(.*)$/,ITEM=/^(?:[-*+]|[0-9]+[.)])\s+(?:\[[ xX]\]\s+)?/;
+const SKIP=/^\||^#+$|^=+$|^(?:-\s*){3,}$|^(?:\*\s*){3,}$|^(?:_\s*){3,}$|^\[[^\]]+\]:\s/;
+const cut=(text,max)=>[...text].slice(0,max).join('');
+function isRut(body,digit){const total=[...body.replace(/\./g,'')].reverse().reduce((sum,n,i)=>sum+n*(2+i%6),0);return '0123456789K0'[11-total%11]===digit.toUpperCase();}
+function findSensitive(source){
+  return source.split('\n').flatMap((line,i)=>{
+    const kinds=SECRETS.filter(([,re])=>re.test(line)).map(([kind])=>kind);
+    kinds.push(...SECRET_VALUES.filter(([,re])=>[...line.matchAll(re)].some(m=>!PLACEHOLDER.test(m[1]))).map(([kind])=>kind));
+    if([...line.matchAll(EMAIL)].some(m=>!EMAIL_IGNORED.test(m[0]))&&!kinds.includes('credencial en una URL'))kinds.push('correo electrónico');
+    if([...line.matchAll(RUT)].some(m=>isRut(m[1],m[2])))kinds.push('RUT');
+    return kinds.map(kind=>({kind,line:i+1}));
+  });
+}
+function cleanText(text){
+  text=text.replace(IMAGE,'').replace(/\[([^\]]*)\](?:\([^)]*\)|\[[^\]]*\])/g,'$1').replace(/<!--.*?-->|<\/?[A-Za-z][^>]*>/g,'').replace(URLS,'').replace(/[`*]|__|~~/g,'').replace(/\s+/g,' ').trim();
+  return /[\p{L}\p{N}]/u.test(text)?text:'';
+}
+const shortText=text=>cut(text.split(' ').slice(0,8).join(' ').replace(/[.,;:]+$/,''),MAX_HEADING);
+function parseSource(markdown){
+  const source=markdown.replace(/^\ufeff/,'').replace(/\r\n?/g,'\n');
+  if(!source.trim())throw Error('La documentación no puede estar vacía');
+  const size=[...source].length;
+  if(size>MAX_SOURCE)throw Error(`La documentación tiene ${size} caracteres y el máximo es ${MAX_SOURCE}`);
+  const sensitive=findSensitive(source);
+  if(sensitive.length)throw Error('Quita los posibles datos sensibles: '+sensitive.slice(0,5).map(x=>`${x.kind} (línea ${x.line})`).join(', '));
+  const lines=source.split('\n');
+  const first=lines[0].trim()==='---'?lines.findIndex((l,i)=>i&&l.trim()==='---')+1:0;
+  let title='',fence='',comment=false,joined=false,sections=[];
+  const references=[],intro={heading:'',start:0,end:0,chunks:[]};
+  let section=intro;
+  for(let i=first;i<lines.length;i++){
+    const number=i+1;let line=lines[i].trim();
+    const mark=FENCE.exec(line);
+    if(fence){if(mark&&mark[1].startsWith(fence)&&!mark[2].trim())fence='';section.end=number;continue;}
+    if(comment){comment=!line.includes('-->');continue;}
+    if(mark){fence=mark[1];joined=false;section.end=number;continue;}
+    if(line.startsWith('<!--')&&!line.includes('-->')){comment=true;continue;}
+    for(let url of line.replace(IMAGE,'').match(URLS)||[]){url=url.replace(/[.,;:!?*]+$/,'');if(!references.includes(url)&&references.length<MAX_REFERENCES)references.push(url);}
+    if(!line){joined=false;continue;}
+    const heading=HEADING.exec(line);
+    if(heading){
+      joined=false;const text=cut(cleanText(heading[2]),MAX_HEADING);
+      if(heading[1].length>2||!text)section.end=number;
+      else if(heading[1].length===1&&!title&&!sections.length){title=text;intro.start=intro.end=number;}
+      else{section={heading:text,start:number,end:number,chunks:[]};sections.push(section);}
+      continue;
+    }
+    section.end=number;
+    if(SKIP.test(line)){joined=false;continue;}
+    line=line.replace(/^(?:>\s*)+/,'');
+    const item=ITEM.test(line),text=cleanText(line.replace(ITEM,''));
+    if(!text)continue;
+    if(joined&&!item){const last=section.chunks.at(-1);last.text+=' '+text;last.end=number;}
+    else section.chunks.push({text,start:number,end:number});
+    joined=true;
+  }
+  for(const part of [intro,...sections])for(const chunk of part.chunks)if(!/[.!?:;…]$/.test(chunk.text))chunk.text+='.';
+  if(sections.length){
+    if(intro.chunks.length){intro.heading=title||shortText(intro.chunks[0].text);intro.start=intro.start||intro.chunks[0].start;sections.unshift(intro);}
+  }else if(intro.chunks.length)sections=intro.chunks.map(chunk=>({heading:shortText(chunk.text),start:chunk.start,end:chunk.end,chunks:[chunk]}));
+  else if(title)sections=[{...intro,heading:title}];
+  else throw Error('La documentación no tiene texto para explicar');
+  return {source,title:cut(title||sections[0].heading,120),references,sections:sections.map(s=>({heading:s.heading,text:s.chunks.map(c=>c.text).join(' '),start:s.start,end:s.end}))};
+}
+function draftNarration(heading,text,seconds){
+  if(!text)return /[.!?…]$/.test(heading)?heading:heading+'.';
+  const budget=Math.floor(seconds*WORDS_PER_SECOND),chosen=[];let used=0;
+  for(const sentence of text.split(/(?<=[.!?])\s+/)){const words=sentence.split(' ').length;if(used+words>budget)break;chosen.push(sentence);used+=words;}
+  return cut(chosen.join(' ')||text.split(' ').slice(0,budget).join(' ')+'…',2000);
+}
+function makeProject({id,title,audience,duration,format,source,references,scenes}){
+  return {schema_version:3,id,mode:'dry-run',state:'draft',requires_human_review:true,
+    brief:{title:cut(title,120),audience:cut(audience.trim(),120)||DEFAULT_AUDIENCE,language:'es',duration_seconds:duration,format,source,references},
+    script:{version:1,scenes:scenes.map((s,i)=>({id:'scene-'+(i+1),narration:cut(s.narration,2000),visual_prompt:cut(s.visual_prompt,2000),duration_seconds:s.duration_seconds,source_lines:s.source_lines}))},
     jobs:[]};
 }
 function buildPlan({title,source,audience,duration,format}){
   if(!title)throw Error('Ingresa un título.');
-  const lines=source.split(/\r?\n/).filter(s=>s.trim());
-  const headings=lines.filter(s=>/^##\s+/.test(s)).map(s=>s.replace(/^##\s+/,'').trim()).filter(Boolean);
-  const topics=(headings.length?headings:lines.map(s=>s.replace(/^#+\s*/,'').trim()).filter(Boolean)).slice(0,6).map(s=>s.slice(0,200));
-  if(!topics.length)throw Error('Añade documentación para construir escenas.');
-  const total=Number(duration), per=Math.floor(total/topics.length);
-  return makeProject({id:newId(),title,audience,duration:total,format,source,scenes:topics.map((topic,i)=>({narration:'Explicar: '+topic,visual_prompt:'Educational cinematic technical visualization of '+topic+', clear visual analogy, no text overlays, '+format,duration_seconds:i===topics.length-1?total-per*(topics.length-1):per}))});
+  const doc=parseSource(source),sections=doc.sections.slice(0,MAX_SCENES),total=Number(duration),per=Math.floor(total/sections.length);
+  return makeProject({id:newId(),title,audience,duration:total,format,source:doc.source,references:doc.references,scenes:sections.map((s,i)=>{
+    const seconds=i===sections.length-1?total-per*(sections.length-1):per;
+    return {narration:draftNarration(s.heading,s.text,seconds),visual_prompt:'Educational cinematic technical visualization of '+s.heading+', clear visual analogy, no text overlays, '+format,duration_seconds:seconds,source_lines:{start:s.start,end:s.end}};
+  })});
 }
-function migrateV1(items){
-  return items.filter(x=>x&&typeof x.id==='string'&&typeof x.title==='string'&&typeof x.source==='string'&&Array.isArray(x.scenes)&&x.scenes.length).map(x=>makeProject({...x,audience:x.audience||''}));
+/* Convierte borradores v1 y v2. Las duraciones distintas de 30 o 60 s se ajustan a la más cercana. */
+function migrate(items){
+  return items.flatMap(x=>{try{
+    const v1=x.schema_version===1,b=v1?{...x,duration_seconds:x.duration}:x.brief,scenes=v1?x.scenes:x.script.scenes;
+    if(typeof x.id!=='string'||!b.title.trim()||!b.source.trim()||!scenes.length)return [];
+    const total=scenes.reduce((sum,s)=>sum+s.duration_seconds,0),target=b.duration_seconds<45?30:60;let left=target;
+    return [makeProject({id:x.id,title:b.title,audience:b.audience||'',duration:target,format:b.format,source:b.source,references:[],scenes:scenes.map((s,i)=>{
+      const seconds=i===scenes.length-1?left:Math.max(1,Math.floor(s.duration_seconds*target/total));left-=seconds;
+      return {...s,duration_seconds:seconds,source_lines:null};
+    })})];
+  }catch{return [];}});
 }
 /* contract:end */
 function readList(name){const stored=JSON.parse(localStorage.getItem(name)||'null');return Array.isArray(stored)?stored:null;}
 let projects=[];
-/* Los borradores v1 se convierten al abrir y su copia original se conserva. */
-try{projects=readList(key)?.filter(x=>x?.schema_version===2&&typeof x.id==='string'&&x.brief&&Array.isArray(x.script?.scenes))??migrateV1(readList(legacyKey)||[]);}catch{}
+/* Los borradores de versiones anteriores se convierten al abrir y su copia original se conserva. */
+try{projects=readList(key)?.filter(x=>x?.schema_version===3&&typeof x.id==='string'&&x.brief&&Array.isArray(x.script?.scenes))??migrate(readList(legacyKeys[0])??readList(legacyKeys[1])??[]);}catch{}
 let current=null;
 function renderStats(){ $('count').textContent=projects.length;$('storyCount').textContent=projects.length; }
 function renderStages(){const stages=[['Brief','Material y público'],['Storyboard','Guion y prompts editables'],['Generación visual','Higgsfield'],['Voz y audio','Proveedor por definir'],['Edición','FFmpeg'],['Exportación de video','Revisión humana']];$('stages').replaceChildren(...stages.map(([title,desc],i)=>{const d=document.createElement('div');d.className='stage'+(current&&i<2?' done':'');const step=document.createElement('span');step.className='step';step.textContent=current&&i<2?'✓':String(i+1);const x=document.createElement('div');const b=document.createElement('b');b.textContent=title;const sm=document.createElement('small');sm.textContent=desc;x.append(b,sm);const st=document.createElement('span');st.className='state';st.textContent=current&&i<2?'Listo':i<2?'Pendiente':'No conectado';d.append(step,x,st);return d;}));}
 function textNode(tag,value,cls){const el=document.createElement(tag);el.textContent=value;if(cls)el.className=cls;return el;}
-function renderStory(){ $('storyPanel').hidden=!current;renderStages();if(!current)return;$('storyMeta').textContent=current.script.scenes.length+' escenas · '+current.brief.duration_seconds+' s · '+current.brief.format+' · borrador local';$('scenes').replaceChildren(...current.script.scenes.map((s,i)=>{const card=document.createElement('div');card.className='scene';const row=document.createElement('div');row.className='row';row.append(textNode('b','Escena '+(i+1)),textNode('span',s.duration_seconds+' s','time'));card.append(row);for(const [label,field] of [['Narración','narration'],['Prompt visual','visual_prompt']]){const l=textNode('label',label);const t=document.createElement('textarea');t.maxLength=2000;t.value=s[field];t.setAttribute('aria-label',label+' escena '+(i+1));t.addEventListener('input',()=>{s[field]=t.value;$('status').textContent='Cambios sin guardar';});card.append(l,t);}return card;}));}
+function renderStory(){ $('storyPanel').hidden=!current;renderStages();if(!current)return;$('storyMeta').textContent=current.script.scenes.length+' escenas · '+current.brief.duration_seconds+' s · '+current.brief.format+' · borrador local';$('scenes').replaceChildren(...current.script.scenes.map((s,i)=>{const card=document.createElement('div');card.className='scene';const row=document.createElement('div');row.className='row';row.append(textNode('b','Escena '+(i+1)),textNode('span',s.duration_seconds+' s'+(s.source_lines?` · líneas ${s.source_lines.start}-${s.source_lines.end}`:''),'time'));card.append(row);for(const [label,field] of [['Narración','narration'],['Prompt visual','visual_prompt']]){const l=textNode('label',label);const t=document.createElement('textarea');t.maxLength=2000;t.value=s[field];t.setAttribute('aria-label',label+' escena '+(i+1));t.addEventListener('input',()=>{s[field]=t.value;$('status').textContent='Cambios sin guardar';});card.append(l,t);}return card;}));}
 function persist(){try{localStorage.setItem(key,JSON.stringify(projects));return true;}catch{$('status').textContent='No se pudo guardar localmente. Exporta el JSON.';return false;}}
 function renderProjects(){const area=$('items');area.replaceChildren();if(!projects.length){area.append(textNode('p','Todavía no hay proyectos guardados. Crea un storyboard para empezar.','empty'));return;}for(const p of projects){const d=document.createElement('div');d.className='project';const name=document.createElement('div');name.className='name';name.append(textNode('b',p.brief.title),textNode('small',p.script.scenes.length+' escenas · '+p.brief.duration_seconds+' s · '+p.brief.format));const open=textNode('button','Abrir','secondary');open.onclick=()=>{current=JSON.parse(JSON.stringify(p));$('title').value=p.brief.title;$('source').value=p.brief.source;$('audience').value=p.brief.audience;$('format').value=p.brief.format;$('duration').value=p.brief.duration_seconds;renderStory();switchView('studio');$('storyPanel').scrollIntoView({behavior:'smooth'});};const del=textNode('button','Eliminar','danger');del.onclick=()=>{if(!confirm('¿Eliminar este proyecto guardado localmente?'))return;projects=projects.filter(x=>x.id!==p.id);if(current?.id===p.id){current=null;renderStory();}persist();renderStats();renderProjects();};d.append(name,textNode('span','Borrador','format-pill'),open,del);area.append(d);}}
 function switchView(view){const labels={studio:['Nuevo proyecto','Transforma documentación en un plan audiovisual.'],projects:['Mis proyectos','Organiza y retoma tus storyboards.'],integrations:['Integraciones','Conecta las etapas de producción.']};document.querySelectorAll('.view').forEach(x=>x.hidden=x.id!==view);document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('active',x.dataset.view===view));$('pageTitle').textContent=labels[view][0];$('pageSubtitle').textContent=labels[view][1];if(view==='projects')renderProjects();}
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>switchView(b.dataset.view));
-$('brief').addEventListener('submit',e=>{e.preventDefault();$('error').textContent='';try{current=buildPlan({title:$('title').value.trim(),source:$('source').value.trim(),audience:$('audience').value.trim(),duration:$('duration').value,format:$('format').value});$('status').textContent='Borrador generado · revisa y guarda.';renderStory();$('storyPanel').scrollIntoView({behavior:'smooth',block:'start'});}catch(err){$('error').textContent=err.message;}});
+$('brief').addEventListener('submit',e=>{e.preventDefault();$('error').textContent='';try{current=buildPlan({title:$('title').value.trim(),source:$('source').value.trim(),audience:$('audience').value.trim(),duration:$('duration').value,format:$('format').value});const omitted=parseSource(current.brief.source).sections.length-MAX_SCENES;$('status').textContent='Borrador generado · revisa y guarda.'+(omitted>0?` Quedaron fuera ${omitted} secciones: se usan las primeras ${MAX_SCENES}.`:'');renderStory();$('storyPanel').scrollIntoView({behavior:'smooth',block:'start'});}catch(err){$('error').textContent=err.message;}});
 $('example').onclick=()=>{$('title').value='Kubernetes explicado como una ciudad';$('source').value='# Kubernetes\n\n## Pods: edificios modulares\nLos pods agrupan contenedores.\n\n## Servicios: rutas estables\nLos servicios enrutan tráfico a los pods.\n\n## Controladores: mantenimiento automático\nReconcilian el estado observado y deseado.';};
-$('file').onchange=async()=>{const f=$('file').files[0];if(!f)return;try{if(f.size>30000)throw Error('El archivo supera 30 KB.');$('source').value=await f.text();if(!$('title').value)$('title').value=f.name.replace(/\.[^.]+$/,'');$('error').textContent='';}catch(e){$('error').textContent=e.message;}finally{$('file').value='';}};
+$('file').onchange=async()=>{const f=$('file').files[0];if(!f)return;try{if(f.size>MAX_SOURCE*4)throw Error('El archivo supera 120 KB.');const text=new TextDecoder('utf-8',{fatal:true}).decode(await f.arrayBuffer().catch(()=>{throw Error('No se pudo leer el archivo.');}));$('source').value=text;const doc=parseSource(text);if(!$('title').value)$('title').value=doc.title;$('error').textContent='';}catch(e){$('error').textContent=e instanceof TypeError?'El archivo no es texto UTF-8.':e.message;}finally{$('file').value='';}};
 $('save').onclick=()=>{if(!current)return;const copy=JSON.parse(JSON.stringify(current));const index=projects.findIndex(x=>x.id===copy.id);if(index<0)projects.unshift(copy);else projects[index]=copy;if(persist())$('status').textContent='Proyecto guardado en este navegador.';renderStats();};
 $('export').onclick=()=>{if(!current)return;const url=URL.createObjectURL(new Blob([JSON.stringify(current,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='storyboard-'+current.id+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
 renderStats();renderStages();

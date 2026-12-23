@@ -17,13 +17,14 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(len(build_plan("# RAG")["script"]["scenes"]), 1)
     def test_deterministic_and_exact_duration(self):
         source = "# K\n" + "## T\n" * 7
-        plan = build_plan(source, duration_seconds=45)
-        self.assertEqual(plan, build_plan(source, duration_seconds=45))
-        self.assertEqual(sum(s["duration_seconds"] for s in plan["script"]["scenes"]), 45)
+        plan = build_plan(source, duration_seconds=30)
+        self.assertEqual(plan, build_plan(source, duration_seconds=30))
+        self.assertEqual(sum(s["duration_seconds"] for s in plan["script"]["scenes"]), 30)
 
     def test_rejects_invalid_options(self):
-        with self.assertRaises(ValueError):
-            build_plan("# K", duration_seconds=5)
+        for duration in (5, 45, 61):
+            with self.assertRaises(ValueError):
+                build_plan("# K", duration_seconds=duration)
 
 if __name__ == "__main__":
     unittest.main()
