@@ -71,7 +71,7 @@ class IngestTests(unittest.TestCase):
         scenes = build_plan("# T\n## A\nUna frase corta. " + "larga " * 300, duration_seconds=30)["script"]["scenes"]
         self.assertEqual(scenes[0]["narration"], "Una frase corta.")
         scenes = build_plan("# T\n## A\n" + "larga " * 300, duration_seconds=30)["script"]["scenes"]
-        self.assertEqual(len(scenes[0]["narration"].split()), 69)
+        self.assertEqual(len(scenes[0]["narration"].split()), 63)
 
     def test_limits(self):
         self.assertTrue(parse("x" * MAX_SOURCE))

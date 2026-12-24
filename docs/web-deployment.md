@@ -4,7 +4,7 @@ Objetivo: `ai-content-factory.innovacionradical.cl`, en una raíz independiente 
 
 ## Versión 0.1
 
-`public/index.html` es una aplicación HTML/CSS/JS autocontenida (sin servidor, CDN ni dependencias). Permite importar Markdown, preparar un storyboard determinista, editar escenas, guardar borradores localmente y exportar JSON. No consume créditos ni procesa videos.
+`public/index.html` es una aplicación HTML/CSS/JS autocontenida (sin servidor, CDN ni dependencias). Permite importar Markdown, preparar un storyboard determinista, editar escenas, guardar borradores localmente y exportar JSON. No consume créditos ni procesa videos: el render se hace con la [CLI](render.md).
 
 ## Despliegue automático
 

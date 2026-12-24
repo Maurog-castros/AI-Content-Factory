@@ -22,7 +22,7 @@ python -m content_factory.validate archivo.json
 
 - Cada encabezado `#` o `##` posterior al título es una sección. El texto previo al primero también cuenta. Sin subtítulos, cada párrafo es una sección. Se usan las primeras 6 y se avisa si quedan más.
 - El código, las tablas, las imágenes, los comentarios y los metadatos YAML no se narran. Los encabezados subrayados con `===` o `---` no se reconocen.
-- La narración inicial son frases textuales del documento que caben en la escena, a 2,3 palabras por segundo.
+- La narración inicial son frases textuales del documento que caben en la escena, a 2,1 palabras por segundo.
 - Máximo 30.000 caracteres. El texto que lo supera se rechaza, no se recorta.
 - Se rechazan claves, tokens, contraseñas, correos y RUT, indicando tipo y línea, nunca el valor. La detección usa patrones y puede fallar: no reemplaza la revisión humana.
 

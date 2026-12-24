@@ -8,7 +8,7 @@ from .ingest import parse
 DURATIONS = SCHEMA["$defs"]["brief"]["properties"]["duration_seconds"]["enum"]
 FORMATS = SCHEMA["$defs"]["brief"]["properties"]["format"]["enum"]
 MAX_SCENES = 6
-WORDS_PER_SECOND = 2.3  # Ritmo de locución estimado en español.
+WORDS_PER_SECOND = 2.1  # Ritmo de locución estimado en español.
 
 
 def draft_narration(heading: str, text: str, seconds: int) -> str:
