@@ -9,7 +9,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Genera un plan audiovisual local.")
     parser.add_argument("source", type=Path)
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--audience", default="Profesionales de tecnología")
+    parser.add_argument("--audience", default="Profesionales de tecnología", help="Por defecto: %(default)s")
     parser.add_argument("--duration", type=int, choices=DURATIONS, default=60, help="Segundos")
     parser.add_argument("--format", choices=FORMATS, default="9:16")
     args = parser.parse_args()

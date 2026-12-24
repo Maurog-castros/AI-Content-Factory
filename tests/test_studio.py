@@ -24,6 +24,10 @@ console.log(JSON.stringify({
   headings: buildPlan(base),
   lines: buildPlan({...base, source: Array(9).fill('Un párrafo.').join('\n\n'), audience: '  '}),
   migrated: migrate([v1, null, {id: 'roto'}, v2]),
+  blank: buildPlan({...base, audience: '  '}).brief.audience,
+  same: [{}, {source: base.source.replaceAll('\n', '\r\n') + '\n'}, {title: ' Demo '}].map(x => sameBrief(buildPlan(base).brief, {...base, ...x})),
+  blankSame: sameBrief(buildPlan({...base, audience: ''}).brief, {...base, audience: ''}),
+  changed: [{title: 'Otro'}, {audience: ''}, {duration: '60'}, {format: '1:1'}, {source: base.source + '\n## D'}].map(x => sameBrief(buildPlan(base).brief, {...base, ...x})),
   parsed: SOURCES.map(s => { try { return parseSource(s); } catch (e) { return {error: e.message}; } }),
   plans: SOURCES.map(s => { try { return buildPlan({...base, source: s}).script; } catch { return null; } }),
 }));
@@ -48,6 +52,16 @@ class StudioContractTests(unittest.TestCase):
             with self.subTest(name):
                 self.assertEqual(validate(self.out[name]), [])
         self.assertEqual(len(self.out["headings"]["script"]["scenes"]), 3)
+
+    def test_blank_audience_uses_the_visible_default(self):
+        default = self.out["blank"]
+        self.assertEqual(default, build_plan("# T")["brief"]["audience"])
+        self.assertIn(f"Si lo dejas vacío, se usará «{default}»", HTML.read_text(encoding="utf-8"))
+
+    def test_detects_brief_changes_after_generating(self):
+        self.assertEqual(self.out["same"], [True] * 3)
+        self.assertTrue(self.out["blankSame"])
+        self.assertEqual(self.out["changed"], [False] * 5)
 
     def test_previous_drafts_are_migrated(self):
         self.assertEqual(len(self.out["migrated"]), 2)

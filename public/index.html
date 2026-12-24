@@ -71,9 +71,10 @@ main{min-width:0;padding:32px 28px 48px}
 .btn.danger{border-color:var(--danger-line);background:none;color:var(--danger)}
 .btn.danger:hover{background:var(--danger-soft)}
 .btn:active{transform:translateY(1px)}
+.btn:disabled{border-color:var(--line);background:var(--raised);color:var(--muted);cursor:not-allowed;transform:none}
 .btn.small{min-height:34px;padding:0 12px;font-size:13px}
 .btn.small svg{width:16px;height:16px}
-.fields{display:grid;gap:20px;margin-top:20px}
+.fields{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;margin-top:20px}
 .cols{display:grid;grid-template-columns:1fr 1.5fr;gap:20px}
 .label{display:block;margin-bottom:6px;font-size:14px;font-weight:600}
 .input,.editor,.segments{border:1px solid var(--control);border-radius:var(--radius-s);background:var(--inset);transition:border-color .15s}
@@ -97,7 +98,9 @@ main{min-width:0;padding:32px 28px 48px}
 .help output{flex:none;font-variant-numeric:tabular-nums}
 .help output.over{color:var(--danger);font-weight:600}
 .submit{display:flex;align-items:center;justify-content:flex-end;gap:16px}
-.error{flex:1;color:var(--danger);font-size:14px}
+.messages{flex:1;font-size:14px}
+.error{color:var(--danger)}
+.pending{color:var(--warn)}
 
 /* Etapas y conexiones */
 .stages{margin-top:16px}
@@ -110,8 +113,10 @@ main{min-width:0;padding:32px 28px 48px}
 .state{color:var(--muted);font-size:13px;white-space:nowrap}
 .done .step{border-color:var(--accent);background:var(--accent);color:var(--accent-ink)}
 .done .state{color:var(--accent)}
+.old .step{border-color:var(--warn);color:var(--warn)}
+.old .state{color:var(--warn)}
 #stages .stage{grid-template-columns:28px minmax(0,1fr);align-items:start}
-#stages .state{display:block;margin-top:2px}
+#stages .state{display:block;margin-top:2px;white-space:normal}
 .note{margin-top:16px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
 
 /* Storyboard */
@@ -123,6 +128,9 @@ main{min-width:0;padding:32px 28px 48px}
 .status{flex:1;color:var(--accent);font-size:13px;text-align:right}
 .status.dirty{color:var(--warn)}
 .status.failed{color:var(--danger)}
+.stale{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;margin-top:20px;padding:14px 16px;border:1px solid var(--warn);border-radius:var(--radius-s);font-size:14px}
+.stale p{flex:1 1 280px}
+.stale b{color:var(--warn)}
 .timeline{display:flex;gap:4px;margin:20px 0}
 .timeline li{min-width:0}
 .timeline button{display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%;min-height:40px;padding:0 12px;border:0;border-radius:6px;background:var(--accent-soft);color:var(--accent);font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;cursor:pointer;transition:background .15s}
@@ -165,7 +173,8 @@ main{min-width:0;padding:32px 28px 48px}
   main{padding:24px 16px 40px}
 }
 @media(max-width:560px){
-  nav{gap:0;justify-content:space-between}
+  nav{display:flex;flex-wrap:wrap;gap:0;justify-content:space-between}
+  nav button{width:auto}
   nav button{gap:5px;padding:0 8px;font-size:13px}
   .count{min-width:20px;padding:0 5px}
   nav button svg{display:none}
@@ -176,7 +185,9 @@ main{min-width:0;padding:32px 28px 48px}
   .panel{padding:18px 16px}
   .cols{grid-template-columns:1fr}
   .input,.pair textarea,.editor textarea{font-size:16px}
-  .btn,.btn.small{min-height:44px}
+  .btn,.btn.small{min-height:44px;white-space:normal}
+  .stale .actions{display:grid;grid-template-columns:1fr 1fr;flex:1 0 100%}
+  .stale p{flex-basis:100%}
   .segments span{min-height:42px}
   .editor .tools .btn{flex:1;padding:0 8px}
   .editor .tools svg{display:none}
@@ -199,7 +210,8 @@ main{min-width:0;padding:32px 28px 48px}
   nav button{padding:0 5px}
   .bar .btn{padding:0 6px;font-size:14px}
 }
-@media(max-width:340px){.side{padding-inline:12px}nav button{font-size:12px}}
+@media(max-width:359px){.side{padding-inline:12px}nav button{padding:0 2px;font-size:12px}}
+@media(forced-colors:active){.segments input:checked+span,nav button[aria-current]{outline:2px solid Highlight;outline-offset:-2px}.btn{border-color:ButtonText}.btn:disabled{border-color:GrayText;color:GrayText}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}.btn:active{transform:none}}
 </style>
 </head><body>
@@ -245,19 +257,20 @@ main{min-width:0;padding:32px 28px 48px}
 <label><input type="radio" name="format" value="16:9" aria-label="Horizontal, 16:9"><span><i style="width:18px;height:11px"></i>16:9</span></label>
 <label><input type="radio" name="format" value="1:1" aria-label="Cuadrado, 1:1"><span><i style="width:13px;height:13px"></i>1:1</span></label></div></fieldset>
 </div>
-<div><label class="label" for="audience">Audiencia</label><input class="input" id="audience" maxlength="120" value="Profesionales de tecnología"></div>
+<div><label class="label" for="audience">Audiencia</label><input class="input" id="audience" maxlength="120" value="Profesionales de tecnología" placeholder="Profesionales de tecnología" aria-describedby="audienceHelp"><p class="help" id="audienceHelp">Si lo dejas vacío, se usará «Profesionales de tecnología».</p></div>
 <div><label class="label" for="source">Documentación o idea</label>
 <div class="editor"><div class="tools">
 <input class="sr" type="file" accept=".md,.txt,text/plain,text/markdown" id="file"><label class="btn secondary small" for="file"><svg aria-hidden="true"><use href="#i-file"/></svg>Importar Markdown</label>
 <button type="button" class="btn secondary small" id="example">Cargar ejemplo</button></div>
 <textarea id="source" required aria-describedby="sourceHelp" placeholder="Pega un README, notas o documentación Markdown…"></textarea></div>
 <div class="help"><span id="sourceHelp">Cada encabezado ## es una escena, con un máximo de 6. Se rechazan las claves, correos y RUT que se detecten. La detección puede fallar: revisa el texto antes de usarlo.</span><output id="chars" for="source" aria-live="off"></output></div></div>
-<div class="submit"><p class="error" id="error" role="alert"></p><button class="btn primary" type="submit">Crear storyboard</button></div>
+<div class="submit"><div class="messages"><p class="error" id="error" role="alert"></p><p class="pending" id="pending" role="status"></p></div><button class="btn primary" type="submit" id="submit">Crear storyboard</button></div>
 </form></div>
 <div class="panel"><h2>Flujo de producción</h2><p class="muted">Etapas del proyecto actual.</p><ol class="stages" id="stages"></ol><p class="note">El storyboard se prepara en este navegador. Para generar el video, exporta el JSON y usa el comando de render de la CLI.</p></div>
 </div>
 <section class="panel" id="storyPanel" aria-labelledby="storyTitle" hidden>
-<div class="bar"><div><h2 id="storyTitle" tabindex="-1">Storyboard</h2><p class="muted" id="storyMeta"></p></div><p id="status" class="status" role="status"></p><div class="actions"><button type="button" class="btn secondary" id="export">Exportar JSON</button><button type="button" class="btn primary" id="save">Guardar proyecto</button></div></div>
+<div class="bar"><div><h2 id="storyTitle" tabindex="-1">Storyboard</h2><p class="muted" id="storyMeta"></p></div><p id="status" class="status" role="status"></p><div class="actions"><button type="button" class="btn secondary" id="export" aria-describedby="staleText">Exportar JSON</button><button type="button" class="btn primary" id="save" aria-describedby="staleText">Guardar proyecto</button></div></div>
+<div class="stale" id="stale" hidden><p id="staleText"><b>El brief cambió y este storyboard no lo refleja.</b> Para guardar o exportar, regenéralo o descarta los cambios del brief. Al regenerar se reemplazan las escenas, incluidas tus ediciones.</p><div class="actions"><button type="button" class="btn secondary" id="discard">Descartar cambios</button><button type="submit" form="brief" class="btn secondary">Regenerar</button></div></div>
 <ol class="timeline" id="timeline" aria-label="Línea de tiempo"></ol>
 <div id="scenes"></div>
 </section>
@@ -381,6 +394,12 @@ function buildPlan({title,source,audience,duration,format}){
     return {narration:draftNarration(s.heading,s.text,seconds),visual_prompt:'Educational cinematic technical visualization of '+s.heading+', clear visual analogy, no text overlays, '+format,duration_seconds:seconds,source_lines:{start:s.start,end:s.end}};
   })});
 }
+/* Indica si el formulario todavía describe el brief con que se generó el storyboard. */
+function sameBrief(brief,form){
+  const text=value=>value.replace(/^\ufeff/,'').replace(/\r\n?/g,'\n').trim();
+  return brief.title.trim()===cut(form.title.trim(),120)&&brief.audience.trim()===(cut(form.audience.trim(),120)||DEFAULT_AUDIENCE)
+    &&brief.duration_seconds===Number(form.duration)&&brief.format===form.format&&text(brief.source)===text(form.source);
+}
 /* Convierte borradores v1 y v2. Las duraciones distintas de 30 o 60 s se ajustan a la más cercana. */
 function migrate(items){
   return items.flatMap(x=>{try{
@@ -408,16 +427,31 @@ function setStatus(text,kind=''){$('status').textContent=text;$('status').classN
 const scenesText=n=>n+(n===1?' escena':' escenas');
 function renderCount(){$('count').textContent=projects.length;}
 function renderChars(){const n=[...$('source').value].length;$('chars').textContent=n.toLocaleString('es-CL')+' / '+MAX_SOURCE.toLocaleString('es-CL');$('chars').classList.toggle('over',n>MAX_SOURCE);}
+function readForm(){return {title:$('title').value,source:$('source').value,audience:$('audience').value,duration:choices.duration.value,format:choices.format.value};}
+function fillForm(brief){
+  $('title').value=brief.title;$('audience').value=brief.audience;setSource(brief.source);
+  choices.format.value=brief.format;choices.duration.value=String(brief.duration_seconds);
+}
+/* Un storyboard que ya no corresponde al brief no se puede guardar ni exportar. */
+let stale=false;
+function checkBrief(){
+  const now=Boolean(current)&&!sameBrief(current.brief,readForm());
+  $('submit').textContent=current?'Regenerar storyboard':'Crear storyboard';
+  if(now===stale)return;
+  stale=now;$('stale').hidden=!now;$('save').disabled=$('export').disabled=now;
+  $('pending').textContent=now?'El storyboard no incluye estos cambios. Regenerar reemplaza las escenas.':'';
+  renderStages();
+}
 function setSource(text){$('source').value=text;renderChars();}
 function renderStages(){
   const stages=[['Brief','Material y público','Pendiente'],['Storyboard','Guion y prompts editables','Pendiente'],['Generación visual','Higgsfield','No conectado'],['Voz y audio','Voz local','Desde la CLI'],['Edición','FFmpeg local','Desde la CLI'],['Exportación de video','Con revisión humana','Desde la CLI']];
   $('stages').replaceChildren(...stages.map(([title,desc,state],i)=>{
-    const done=current&&i<2,step=el('span','step',done?icon('check'):String(i+1));step.setAttribute('aria-hidden','true');
-    return el('li','stage'+(done?' done':''),step,el('div','',el('b','',title),el('small','',desc),el('span','state',done?'Listo':state)));
+    const done=current&&!stale&&i<2,old=stale&&i<2,step=el('span','step',done?icon('check'):String(i+1));step.setAttribute('aria-hidden','true');
+    return el('li','stage'+(done?' done':old?' old':''),step,el('div','',el('b','',title),el('small','',desc),el('span','state',done?'Listo':old?(i?'Desactualizado':'Con cambios sin aplicar'):state)));
   }));
 }
 function renderStory(){
-  $('storyPanel').hidden=!current;renderStages();if(!current)return;
+  $('storyPanel').hidden=!current;checkBrief();renderStages();if(!current)return;
   const {brief,script}=current;
   $('storyMeta').textContent=`${scenesText(script.scenes.length)} · ${brief.duration_seconds} s · ${brief.format}`;
   const cards=script.scenes.map((s,i)=>{
@@ -442,8 +476,7 @@ function showStory(){reveal($('storyPanel'));$('storyTitle').focus({preventScrol
 function persist(){try{localStorage.setItem(key,JSON.stringify(projects));return true;}catch{setStatus('No se pudo guardar localmente. Exporta el JSON.','failed');return false;}}
 function openProject(p){
   current=JSON.parse(JSON.stringify(p));
-  $('title').value=p.brief.title;$('audience').value=p.brief.audience;setSource(p.brief.source);
-  choices.format.value=p.brief.format;choices.duration.value=String(p.brief.duration_seconds);
+  fillForm(p.brief);
   $('error').textContent='';setStatus('');renderStory();switchView('studio');showStory();
 }
 function removeProject(p){
@@ -469,19 +502,22 @@ function switchView(view){
 }
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>switchView(b.dataset.view));
 $('source').addEventListener('input',renderChars);
+$('brief').addEventListener('input',checkBrief);
+$('discard').onclick=()=>{fillForm(current.brief);$('error').textContent='';checkBrief();$('storyTitle').focus();};
 $('brief').addEventListener('submit',e=>{
   e.preventDefault();$('error').textContent='';
   try{
-    current=buildPlan({title:$('title').value.trim(),source:$('source').value.trim(),audience:$('audience').value.trim(),duration:choices.duration.value,format:choices.format.value});
+    const form=readForm();
+    current=buildPlan({...form,title:form.title.trim(),source:form.source.trim()});fillForm(current.brief);
     const omitted=parseSource(current.brief.source).sections.length-MAX_SCENES;
     setStatus(omitted>0?`Sin guardar. Quedaron fuera ${omitted} secciones: se usan las primeras ${MAX_SCENES}.`:'Borrador sin guardar','dirty');
     renderStory();showStory();
-  }catch(err){$('error').textContent=err.message;}
+  }catch(err){$('error').textContent=err.message;$($('title').value.trim()?'source':'title').focus({preventScroll:true});$('error').scrollIntoView({block:'center'});}
 });
-$('example').onclick=()=>{$('title').value='Kubernetes explicado como una ciudad';setSource('# Kubernetes\n\n## Pods: edificios modulares\nLos pods agrupan contenedores.\n\n## Servicios: rutas estables\nLos servicios enrutan tráfico a los pods.\n\n## Controladores: mantenimiento automático\nReconcilian el estado observado y deseado.');$('error').textContent='';};
-$('file').onchange=async()=>{const f=$('file').files[0];if(!f)return;try{if(f.size>MAX_SOURCE*4)throw Error('El archivo supera 120 KB.');const text=new TextDecoder('utf-8',{fatal:true}).decode(await f.arrayBuffer().catch(()=>{throw Error('No se pudo leer el archivo.');}));setSource(text);const doc=parseSource(text);if(!$('title').value)$('title').value=doc.title;$('error').textContent='';}catch(e){$('error').textContent=e instanceof TypeError?'El archivo no es texto UTF-8.':e.message;}finally{$('file').value='';}};
-$('save').onclick=()=>{if(!current)return;const copy=JSON.parse(JSON.stringify(current));const index=projects.findIndex(x=>x.id===copy.id);if(index<0)projects.unshift(copy);else projects[index]=copy;if(persist())setStatus('Guardado en este navegador');renderCount();};
-$('export').onclick=()=>{if(!current)return;const url=URL.createObjectURL(new Blob([JSON.stringify(current,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='storyboard-'+current.id+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
+$('example').onclick=()=>{$('title').value='Kubernetes explicado como una ciudad';setSource('# Kubernetes\n\n## Pods: edificios modulares\nLos pods agrupan contenedores.\n\n## Servicios: rutas estables\nLos servicios enrutan tráfico a los pods.\n\n## Controladores: mantenimiento automático\nReconcilian el estado observado y deseado.');$('error').textContent='';checkBrief();};
+$('file').onchange=async()=>{const f=$('file').files[0];if(!f)return;try{if(f.size>MAX_SOURCE*4)throw Error('El archivo supera 120 KB.');const text=new TextDecoder('utf-8',{fatal:true}).decode(await f.arrayBuffer().catch(()=>{throw Error('No se pudo leer el archivo.');}));setSource(text);const doc=parseSource(text);if(!$('title').value)$('title').value=doc.title;$('error').textContent='';}catch(e){$('error').textContent=e instanceof TypeError?'El archivo no es texto UTF-8.':e.message;}finally{$('file').value='';checkBrief();}};
+$('save').onclick=()=>{if(!current||stale)return;const copy=JSON.parse(JSON.stringify(current));const index=projects.findIndex(x=>x.id===copy.id);if(index<0)projects.unshift(copy);else projects[index]=copy;if(persist())setStatus('Guardado en este navegador');renderCount();};
+$('export').onclick=()=>{if(!current||stale)return;const url=URL.createObjectURL(new Blob([JSON.stringify(current,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='storyboard-'+current.id+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
 renderCount();renderChars();renderStages();
 </script>
 </body></html>
