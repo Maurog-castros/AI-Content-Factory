@@ -1,3 +1,5 @@
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -46,6 +48,10 @@ SOURCES = [
     "x" * (MAX_SOURCE + 1),
     "# T\npassword = hunter2hunter2\ncontacto: ana@empresa.cl",
     "# T\nRUT 12.345.678-5 y 12.345.678-9",
+    "Documento ficticio de prueba. Contacto: prueba@example.com.",
+    "# T\n```\nnoreply@example.org\n```",
+    "# T\nClona git@github.com:org/repo.git y usa postgres://user:password@db.example.com/x",
+    "# T\npostgres://app:s3creta99@db.example.com/x y ana@example.net",
 ]
 
 
@@ -103,11 +109,36 @@ class IngestTests(unittest.TestCase):
     def test_examples_are_not_sensitive(self):
         for line in (
             "API_KEY=<tu-clave>", "password: ${DB_PASSWORD}", "token = os.environ['TOKEN']",
-            "git@github.com:org/repo.git", "user@example.com", "12.345.678-9", "2026-12-23",
-            "https://user:password@host/x", "El token vence en una hora", "secret: change-me-now",
+            "git@github.com:org/repo.git", "12.345.678-9", "2026-12-23",
+            "https://user:password@host/x", "postgres://user:password@db.example.com/x", "El token vence en una hora", "secret: change-me-now",
         ):
             with self.subTest(line):
                 self.assertEqual(find_sensitive(line), [])
+
+    def test_example_emails_are_rejected(self):
+        # Regresión: se aceptaban y llegaban a la narración y al prompt.
+        for email in ("prueba@example.com", "a.b@mail.example.org", "x@example.net", "noreply@empresa.cl", "NO-REPLY@EMPRESA.CL"):
+            with self.subTest(email):
+                with self.assertRaises(SourceError) as caught:
+                    build_plan(f"Documento ficticio de prueba. Contacto: {email}.")
+                self.assertIn("correo electrónico (línea 1)", str(caught.exception))
+                self.assertNotIn(email, str(caught.exception))
+
+    def test_email_next_to_url_credential(self):
+        found = find_sensitive("postgres://app:s3creta99@db.example.com/x y ana@example.net")
+        self.assertEqual([item["kind"] for item in found], ["credencial en una URL", "correo electrónico"])
+
+    def test_cli_rejects_email_without_output(self):
+        with tempfile.TemporaryDirectory() as folder:
+            source, output = Path(folder) / "a.md", Path(folder) / "plan.json"
+            source.write_text("# T\nContacto: prueba@example.com", encoding="utf-8")
+            run = subprocess.run(
+                [sys.executable, "-m", "content_factory", str(source), "--output", str(output)],
+                capture_output=True, cwd=Path(__file__).resolve().parents[1], timeout=30,
+            )
+            self.assertNotEqual(run.returncode, 0)
+            self.assertNotIn(b"prueba@example.com", run.stdout + run.stderr)
+            self.assertFalse(output.exists())
 
     def test_read_source(self):
         with tempfile.TemporaryDirectory() as folder:

@@ -22,9 +22,10 @@ _SECRETS = [
     ("token de Slack", re.compile(r"xox[abprs]-[A-Za-z0-9-]{10}")),
     ("token JWT", re.compile(r"eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}")),
 ]
+_URL_LOGIN = re.compile(r"[a-z]+://[^\s/:@]+:([^\s/@]+)@")
 # El grupo 1 es el valor, que se ignora si es un ejemplo evidente.
 _VALUES = [
-    ("credencial en una URL", re.compile(r"[a-z]+://[^\s/:@]+:([^\s/@]+)@")),
+    ("credencial en una URL", _URL_LOGIN),
     ("contraseña o clave", re.compile(
         r"(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|contraseña)[\"']?\s*[:=]\s*[\"']?([^\s\"',;]{8,})",
         re.I)),
@@ -33,7 +34,6 @@ _PLACEHOLDER = re.compile(
     r"^[<$\{\[(%]|^(?:your|tu|mi|my)[_-]|xxx|\*\*\*|\.\.\.|example|ejemplo|change|cambia|placeholder|^password$"
     r"|^(?:process|os|env|secrets|config|settings)\.", re.I)
 _EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,})")
-_EMAIL_IGNORED = re.compile(r"^(?:git|noreply|no-reply)@|@(?:.+\.)?example\.(?:com|org|net)$", re.I)
 _RUT = re.compile(r"(?<![0-9A-Za-z.-])([0-9]{1,2}\.?[0-9]{3}\.?[0-9]{3})-([0-9kK])(?![0-9A-Za-z-])")
 
 _IMAGE = re.compile(r"!\[[^\]]*\]\([^)]*\)")
@@ -62,8 +62,8 @@ def find_sensitive(source: str) -> list[dict]:
             kind for kind, pattern in _VALUES
             if any(not _PLACEHOLDER.search(match[1]) for match in pattern.finditer(line))
         ]
-        if any(not _EMAIL_IGNORED.search(match[0]) for match in _EMAIL.finditer(line)) \
-                and "credencial en una URL" not in kinds:
+        # `git@servidor` es un remoto SSH y `usuario:clave@servidor`, parte de una URL.
+        if any(not match[0].startswith("git@") for match in _EMAIL.finditer(_URL_LOGIN.sub("", line))):
             kinds.append("correo electrónico")
         if any(_is_rut(match[1], match[2]) for match in _RUT.finditer(line)):
             kinds.append("RUT")

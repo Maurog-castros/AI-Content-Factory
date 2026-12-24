@@ -24,7 +24,7 @@ python -m content_factory.validate archivo.json
 - El código, las tablas, las imágenes, los comentarios y los metadatos YAML no se narran. Los encabezados subrayados con `===` o `---` no se reconocen.
 - La narración inicial son frases textuales del documento que caben en la escena, a 2,1 palabras por segundo.
 - Máximo 30.000 caracteres. El texto que lo supera se rechaza, no se recorta.
-- Se rechazan claves, tokens, contraseñas, correos y RUT, indicando tipo y línea, nunca el valor. La detección usa patrones y puede fallar: no reemplaza la revisión humana.
+- Se rechazan claves, tokens, contraseñas, correos y RUT, indicando tipo y línea, nunca el valor. Los correos de ejemplo, como los de `example.com`, también se rechazan; los remotos `git@servidor`, no. Solo se revisa el documento, no el título, la audiencia ni las escenas editadas a mano. La detección usa patrones y puede fallar: no reemplaza la revisión humana.
 
 ## Reglas
 

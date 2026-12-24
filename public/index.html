@@ -251,7 +251,7 @@ main{min-width:0;padding:32px 28px 48px}
 <input class="sr" type="file" accept=".md,.txt,text/plain,text/markdown" id="file"><label class="btn secondary small" for="file"><svg aria-hidden="true"><use href="#i-file"/></svg>Importar Markdown</label>
 <button type="button" class="btn secondary small" id="example">Cargar ejemplo</button></div>
 <textarea id="source" required aria-describedby="sourceHelp" placeholder="Pega un README, notas o documentación Markdown…"></textarea></div>
-<div class="help"><span id="sourceHelp">Cada encabezado ## es una escena, con un máximo de 6. Se rechazan claves, correos y RUT.</span><output id="chars" for="source" aria-live="off"></output></div></div>
+<div class="help"><span id="sourceHelp">Cada encabezado ## es una escena, con un máximo de 6. Se rechazan las claves, correos y RUT que se detecten. La detección puede fallar: revisa el texto antes de usarlo.</span><output id="chars" for="source" aria-live="off"></output></div></div>
 <div class="submit"><p class="error" id="error" role="alert"></p><button class="btn primary" type="submit">Crear storyboard</button></div>
 </form></div>
 <div class="panel"><h2>Flujo de producción</h2><p class="muted">Etapas del proyecto actual.</p><ol class="stages" id="stages"></ol><p class="note">El storyboard se prepara en este navegador. Para generar el video, exporta el JSON y usa el comando de render de la CLI.</p></div>
@@ -288,12 +288,12 @@ const SECRETS=[
   ['clave de API',/(?<![A-Za-z0-9])sk-[A-Za-z0-9_-]{20}|AIza[0-9A-Za-z_-]{35}/],
   ['token de Slack',/xox[abprs]-[A-Za-z0-9-]{10}/],
   ['token JWT',/eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/]];
+const URL_LOGIN=/[a-z]+:\/\/[^\s/:@]+:([^\s/@]+)@/g;
 const SECRET_VALUES=[
-  ['credencial en una URL',/[a-z]+:\/\/[^\s/:@]+:([^\s/@]+)@/g],
+  ['credencial en una URL',URL_LOGIN],
   ['contraseña o clave',/(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|contraseña)["']?\s*[:=]\s*["']?([^\s"',;]{8,})/gi]];
 const PLACEHOLDER=/^[<$\{\[(%]|^(?:your|tu|mi|my)[_-]|xxx|\*\*\*|\.\.\.|example|ejemplo|change|cambia|placeholder|^password$|^(?:process|os|env|secrets|config|settings)\./i;
 const EMAIL=/[A-Za-z0-9._%+-]+@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,})/g;
-const EMAIL_IGNORED=/^(?:git|noreply|no-reply)@|@(?:.+\.)?example\.(?:com|org|net)$/i;
 const RUT=/(?<![0-9A-Za-z.-])([0-9]{1,2}\.?[0-9]{3}\.?[0-9]{3})-([0-9kK])(?![0-9A-Za-z-])/g;
 const IMAGE=/!\[[^\]]*\]\([^)]*\)/g,URLS=/https?:\/\/[^\s<>()\[\]"'`|]+/g;
 const HEADING=/^(#{1,6})\s+(.*?)(?:\s+#+)?$/,FENCE=/^(`{3,}|~{3,})(.*)$/,ITEM=/^(?:[-*+]|[0-9]+[.)])\s+(?:\[[ xX]\]\s+)?/;
@@ -304,7 +304,8 @@ function findSensitive(source){
   return source.split('\n').flatMap((line,i)=>{
     const kinds=SECRETS.filter(([,re])=>re.test(line)).map(([kind])=>kind);
     kinds.push(...SECRET_VALUES.filter(([,re])=>[...line.matchAll(re)].some(m=>!PLACEHOLDER.test(m[1]))).map(([kind])=>kind));
-    if([...line.matchAll(EMAIL)].some(m=>!EMAIL_IGNORED.test(m[0]))&&!kinds.includes('credencial en una URL'))kinds.push('correo electrónico');
+    /* git@servidor es un remoto SSH y usuario:clave@servidor, parte de una URL. */
+    if([...line.replace(URL_LOGIN,'').matchAll(EMAIL)].some(m=>!m[0].startsWith('git@')))kinds.push('correo electrónico');
     if([...line.matchAll(RUT)].some(m=>isRut(m[1],m[2])))kinds.push('RUT');
     return kinds.map(kind=>({kind,line:i+1}));
   });
